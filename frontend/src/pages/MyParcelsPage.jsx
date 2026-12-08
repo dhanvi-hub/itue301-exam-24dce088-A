@@ -4,6 +4,8 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import ParcelCard from '../components/ParcelCard';
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 const FILTER_OPTIONS = [
   'All',
   'booked',
@@ -22,6 +24,7 @@ export default function MyParcelsPage() {
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [actionError, setActionError] = useState('');
+  const [liveConnected, setLiveConnected] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +62,46 @@ export default function MyParcelsPage() {
       active = false;
     };
   }, [token, logout, navigate]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+
+    const streamUrl = `${API_BASE_URL}/api/v1/parcels/stream?token=${encodeURIComponent(token)}`;
+    const eventSource = new EventSource(streamUrl);
+
+    eventSource.onopen = () => {
+      setLiveConnected(true);
+    };
+
+    eventSource.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (!payload?.parcel) return;
+
+        if (payload.type === 'updated') {
+          setParcels((prev) =>
+            prev.map((p) => (p._id === payload.parcel._id ? payload.parcel : p))
+          );
+        } else if (payload.type === 'created') {
+          setParcels((prev) => {
+            if (prev.some((p) => p._id === payload.parcel._id)) return prev;
+            return [payload.parcel, ...prev];
+          });
+        }
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+
+    eventSource.onerror = () => {
+      setLiveConnected(false);
+    };
+
+    return () => {
+      eventSource.close();
+      setLiveConnected(false);
+    };
+  }, [token]);
 
   const handleCancel = async (trackingId) => {
     setActionError('');
@@ -100,8 +143,11 @@ export default function MyParcelsPage() {
     <section className="page-container">
       <div className="page-header page-header-row">
         <div>
-          <h1>My Parcels</h1>
-          <p className="muted">Track your shipments or cancel booked parcels before dispatch.</p>
+          <div className="title-with-live">
+            <h1>My Parcels</h1>
+            {liveConnected && <span className="live-badge">● Live updates</span>}
+          </div>
+          <p className="muted">Track your shipments in real time or cancel booked parcels before dispatch.</p>
         </div>
 
         <div className="filter-control">

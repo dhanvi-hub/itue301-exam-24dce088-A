@@ -467,3 +467,110 @@ select:focus {
     grid-template-columns: 1fr;
   }
 }
+
+.title-with-live {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.section-title {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.agent-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.agent-table th,
+.agent-table td {
+  text-align: left;
+  padding: 0.7rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.agent-table th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.agent-status {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.agent-status-booked {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.agent-status-in-transit {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.agent-status-out-for-delivery {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.agent-status-delivered {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.agent-status-cancelled {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.hub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.hub-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+

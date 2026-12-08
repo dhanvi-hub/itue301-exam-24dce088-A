@@ -121,9 +121,9 @@ The Express API runs at `http://localhost:5000` (base path `/api/v1`).
 | Build State | Main JS Bundle (`index-*.js`) | Lazy Chunk (`AgentPanel-*.js`) |
 | :--- | :--- | :--- |
 | **Before `React.lazy`** (static import) | `239.60 kB` (gzip: `80.40 kB`) | None (bundled in main JS) |
-| **After `React.lazy` + `Suspense`** | `240.25 kB` (gzip: `80.83 kB`) | `0.74 kB` (gzip: `0.39 kB`) |
+| **After `React.lazy` + `Suspense`** | `240.90 kB` (gzip: `81.07 kB`) | `4.89 kB` (gzip: `1.84 kB`) |
 
-> Note: Vite emits `dist/assets/AgentPanel-BQ8AWdow.js` (`0.74 kB`) as a separate on-demand chunk downloaded only when `/agent` is visited; the main bundle shows a `0.65 kB` increase due to Vite's `__vitePreload` dynamic-import helper since `AgentPanel` is currently a lightweight placeholder component.
+> Note: Vite emits `dist/assets/AgentPanel-Bm0prZVU.js` (`4.89 kB`) as a separate on-demand chunk downloaded only when `/agent` is visited; the main bundle includes Vite's `__vitePreload` dynamic-import helper.
 
 ---
 

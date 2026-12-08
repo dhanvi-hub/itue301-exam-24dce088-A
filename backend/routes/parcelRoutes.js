@@ -1,4 +1,5 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const Parcel = require('../models/Parcel');
 const Hub = require('../models/Hub');
 const Customer = require('../models/Customer');
@@ -10,6 +11,13 @@ const parcelEvents = require('../events/parcelEvents');
 const router = express.Router();
 
 const STATUS_FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
+
+function getCustomerIdString(customerIdField) {
+  if (!customerIdField) return '';
+  if (typeof customerIdField === 'string') return customerIdField;
+  if (customerIdField._id) return customerIdField._id.toString();
+  return customerIdField.toString();
+}
 
 /**
  * Computes parcel charge on the server from weight and serviceType.
@@ -67,6 +75,7 @@ router.post('/', authGuard, validateParcel, async (req, res, next) => {
       destinationCity: parcel.destinationCity,
       email: customer ? customer.email : 'unknown',
     });
+    parcelEvents.emit('parcel-created', parcel);
 
     return res.status(201).json({
       success: true,
@@ -75,6 +84,81 @@ router.post('/', authGuard, validateParcel, async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
+});
+
+/**
+ * GET /api/v1/parcels
+ * Lists all parcels for delivery agents (newest first).
+ */
+router.get('/', authGuard, authorize('agent'), async (req, res, next) => {
+  try {
+    const parcels = await Parcel.find()
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city')
+      .populate('customerId', 'name email');
+
+    return res.status(200).json({
+      success: true,
+      parcels,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/v1/parcels/stream
+ * Server-Sent Events stream pushing real-time parcel bookings and status updates.
+ */
+router.get('/stream', (req, res) => {
+  const queryToken = req.query.token;
+  const headerAuth = req.headers.authorization;
+  const token =
+    typeof queryToken === 'string' && queryToken
+      ? queryToken
+      : headerAuth && headerAuth.startsWith('Bearer ')
+      ? headerAuth.split(' ')[1]
+      : null;
+
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Authentication token is missing' });
+  }
+
+  let user;
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    user = { id: decoded.id, role: decoded.role };
+  } catch {
+    return res.status(401).json({ success: false, message: 'Invalid or expired token' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  const sendIfAuthorized = (type, parcel) => {
+    const ownerId = getCustomerIdString(parcel.customerId);
+    if (user.role === 'agent' || ownerId === user.id) {
+      res.write(`data: ${JSON.stringify({ type, parcel })}\n\n`);
+    }
+  };
+
+  const onCreated = (parcel) => sendIfAuthorized('created', parcel);
+  const onUpdated = (parcel) => sendIfAuthorized('updated', parcel);
+
+  parcelEvents.on('parcel-created', onCreated);
+  parcelEvents.on('parcel-updated', onUpdated);
+
+  const heartbeat = setInterval(() => {
+    res.write(': ping\n\n');
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    parcelEvents.off('parcel-created', onCreated);
+    parcelEvents.off('parcel-updated', onUpdated);
+  });
 });
 
 /**
@@ -127,6 +211,7 @@ router.patch('/:id/cancel', authGuard, async (req, res, next) => {
     parcel.status = 'cancelled';
     await parcel.save();
     await parcel.populate('originHubId', 'name city');
+    parcelEvents.emit('parcel-updated', parcel);
 
     return res.status(200).json({
       success: true,
@@ -179,6 +264,7 @@ router.patch('/:id/status', authGuard, authorize('agent'), async (req, res, next
     parcel.status = status;
     await parcel.save();
     await parcel.populate('originHubId', 'name city');
+    parcelEvents.emit('parcel-updated', parcel);
 
     return res.status(200).json({
       success: true,
